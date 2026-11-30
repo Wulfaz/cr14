@@ -13,6 +13,15 @@ else
 	always-y := $(dtbo-y)
 endif
 
+# Bookworm+: the firmware partition is /boot/firmware and /boot/config.txt is a
+# symlink to it. sed -i on the symlink would replace it with a regular file that
+# the firmware never reads, so edit the real file.
+ifeq ($(wildcard /boot/firmware/config.txt),)
+    BOOT_CONFIG := /boot/config.txt
+else
+    BOOT_CONFIG := /boot/firmware/config.txt
+endif
+
 all:
 	make -C /lib/modules/$(KERNELRELEASE)/build M=$(PWD) modules
 
@@ -32,9 +41,9 @@ install: cr14.ko cr14.dtbo
 	install -o root -m 644 cr14.ko /lib/modules/$(KERNELRELEASE)/kernel/input/misc/
 	depmod -a $(KERNELRELEASE)
 	install -o root -m 644 cr14.dtbo /boot/overlays/
-	sed /boot/config.txt -i -e "s/^#dtparam=i2c_arm=on/dtparam=i2c_arm=on/"
-	grep -q -E "^dtparam=i2c_arm=on" /boot/config.txt || printf "dtparam=i2c_arm=on\n" >> /boot/config.txt
-	sed /boot/config.txt -i -e "s/^#dtoverlay=cr14/dtoverlay=cr14/"
-	grep -q -E "^dtoverlay=cr14" /boot/config.txt || printf "dtoverlay=cr14\n" >> /boot/config.txt
+	sed $(BOOT_CONFIG) -i -e "s/^#dtparam=i2c_arm=on/dtparam=i2c_arm=on/"
+	grep -q -E "^dtparam=i2c_arm=on" $(BOOT_CONFIG) || printf "dtparam=i2c_arm=on\n" >> $(BOOT_CONFIG)
+	sed $(BOOT_CONFIG) -i -e "s/^#dtoverlay=cr14/dtoverlay=cr14/"
+	grep -q -E "^dtoverlay=cr14" $(BOOT_CONFIG) || printf "dtoverlay=cr14\n" >> $(BOOT_CONFIG)
 
 .PHONY: all clean install
